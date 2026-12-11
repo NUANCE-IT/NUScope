@@ -1,6 +1,14 @@
 # Changelog
 
-## 0.6.0 — unreleased
+## Unreleased
+
+- **Studio shows a Fourier transform with its spots.** The transform records that its values are on a log scale
+  (`intensity.scale` in the metadata), so Studio no longer takes the log a second time, and the default contrast
+  runs from the median to the maximum instead of cutting the spots off.
+- **Radial profile reads the right period.** It stops at the largest circle inside the image (the corners are a
+  few noisy pixels), averages a log-scaled spectrum as linear power, and reports each ring at its own frequency.
+
+## 0.6.0 — 2026-11-27
 
 - **Tags.** `nuscope tag` writes a signed record beside instrument files, which stay untouched; `nuscope verify` and
   `ns.load()` check it. An instrument DOI is recorded only for an exact serial-number match.

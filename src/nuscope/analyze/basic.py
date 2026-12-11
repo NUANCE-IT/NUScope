@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 from scipy import ndimage as ndi
 
+from .. import metadata as md
 from ..dataset import Axis, Dataset
 from .core import tracked
 
@@ -96,21 +97,34 @@ def fft(ds: Dataset, window: bool = True, log: bool = True) -> Dataset:
         d = ax.scale_nm() or 1.0
         unit = "1/nm" if ax.scale_nm() else "1/px"
         axes.append(Axis(f"k{ax.name}", n, scale=1.0 / (n * d), units=unit, offset=-(n // 2) / (n * d)))
-    return ds.derive(out.astype(np.float32), axes=axes, signal="diffraction")
+    # Say how the values are scaled, so nothing downstream takes the log of a log or averages log values.
+    return ds.derive(out.astype(np.float32), axes=axes, signal="diffraction",
+                     intensity={"quantity": "power", "scale": "log1p" if log else "linear"})
 
 
 @tracked("analyze.radial_profile")
 def radial_profile(ds: Dataset, bins: int = 200) -> pd.DataFrame:
-    """Azimuthal average around the centre; on a power spectrum, peaks give lattice or feature periodicities."""
+    """Azimuthal average around the centre; on a power spectrum, peaks give lattice or feature periodicities.
+
+    Only full rings are averaged: the profile stops at the largest circle that fits in the image, because the
+    corners beyond it hold a few pixels each and their averages are noise. A log-scaled power spectrum (the
+    default output of ``fft``) is averaged as linear power, so a few bright spots on a ring still show as a peak.
+    """
     a = _img(ds).astype(np.float64)
+    if md.get(ds.metadata, "intensity.scale") == "log1p":
+        a = np.expm1(a)
     ky = ds.axes[-2].values()[:, None]
     kx = ds.axes[-1].values()[None, :]
     r = np.hypot(ky, kx)
-    edges = np.linspace(0, r.max(), bins + 1)
-    idx = np.clip(np.digitize(r.ravel(), edges) - 1, 0, bins - 1)
-    s = np.bincount(idx, a.ravel(), bins)
-    n = np.bincount(idx, minlength=bins)
-    q = 0.5 * (edges[1:] + edges[:-1])
+    r_max = min(np.abs(ky).max(), np.abs(kx).max())
+    step = max(abs(ds.axes[-2].scale), abs(ds.axes[-1].scale))
+    bins = max(1, min(bins, int(round(r_max / step))))      # no finer than one pixel per ring
+    width = r_max / bins
+    q = np.arange(bins + 1) * width                         # rings centred on q, so a spot reads at its own q
+    inside = r.ravel() <= r_max
+    idx = np.rint(r.ravel()[inside] / width).astype(int)
+    s = np.bincount(idx, a.ravel()[inside], bins + 1)
+    n = np.bincount(idx, minlength=bins + 1)
     df = pd.DataFrame({"q": q, "intensity": s / np.maximum(n, 1), "pixels": n})
     df["period"] = np.where(q > 0, 1 / np.maximum(q, 1e-12), np.inf)
     df.attrs["units"] = {"q": ds.axes[-1].units, "period": ds.axes[-1].units.replace("1/", "")}
