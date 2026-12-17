@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "nuscope"
-version = "0.6.1"
+version = "0.7.0"
 description = "Read, analyze, save and trace electron-microscopy data at the NUANCE Center, Northwestern University"
 readme = "README.md"
 license = "MIT"
@@ -43,9 +43,13 @@ dependencies = [
 globus = ["globus-sdk>=3.46"]
 datacite = ["nuance-datacite>=0.1.2"]
 studio = ["fastapi>=0.110", "uvicorn>=0.27", "python-multipart>=0.0.9", "matplotlib>=3.7", "imageio>=2.30"]
+# Readers that need a package of their own: Dectris Arina, MRCZ, EDS event streams (Velox), and Numba for speed
+formats = ["rosettasciio[arina,mrcz,eds-stream,speed]>=0.6",
+           "numba<0.63; sys_platform == 'darwin' and platform_machine == 'x86_64'"]   # last with Intel Mac builds
+app = ["nuscope[studio,formats]", "pywebview>=5"]   # NUScope Studio in its own window
 plot = ["matplotlib>=3.7"]
-dev = ["pytest", "httpx", "build", "twine", "nuance-datacite>=0.1.2", "globus-sdk>=3.46", "matplotlib", "mrcfile", "fastapi>=0.110", "uvicorn>=0.27", "python-multipart>=0.0.9", "imageio>=2.30"]
-all = ["nuance-datacite>=0.1.2", "globus-sdk>=3.46", "matplotlib>=3.7", "mrcfile", "fastapi>=0.110", "uvicorn>=0.27", "python-multipart>=0.0.9", "imageio>=2.30"]
+dev = ["nuscope[formats]", "pytest", "httpx", "build", "twine", "nuance-datacite>=0.1.2", "globus-sdk>=3.46", "matplotlib", "mrcfile", "fastapi>=0.110", "uvicorn>=0.27", "python-multipart>=0.0.9", "imageio>=2.30"]
+all = ["nuscope[formats]", "nuance-datacite>=0.1.2", "globus-sdk>=3.46", "matplotlib>=3.7", "mrcfile", "fastapi>=0.110", "uvicorn>=0.27", "python-multipart>=0.0.9", "imageio>=2.30"]
 
 [project.urls]
 Homepage = "https://github.com/NUANCE-IT/NUScope"

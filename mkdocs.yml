@@ -111,6 +111,7 @@ nav:
       - Tagging instrument files: guide/tags.md
       - DOIs (DataCite): guide/datacite.md
       - NUScope Studio: guide/studio.md
+      - Desktop app: guide/desktop-app.md
       - Globus at NUANCE: guide/globus.md
       - NUANCE-MCP: guide/nuance-mcp.md
       - LLMs and em-skills: guide/llm.md

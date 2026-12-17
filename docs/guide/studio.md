@@ -4,6 +4,8 @@
 nuscope studio /path/to/data --open        # http://127.0.0.1:8770
 ```
 
+Or install the [desktop app](desktop-app.md) for macOS or Windows: no Python, no terminal.
+
 A browser application for the whole workflow. It runs on your own computer; nothing leaves it.
 
 | Area | What you can do |

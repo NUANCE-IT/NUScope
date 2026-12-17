@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0 — 2026-12-17
+
+- **NUScope Studio as a desktop app** for macOS (Apple silicon and Intel) and Windows, with no Python to install.
+  `nuscope app` opens the same window from a Python install. See [Desktop app](guide/desktop-app.md).
+- New extra `nuscope[formats]`, part of `nuscope[all]`: the packages that Dectris Arina, MRCZ and EDS event-stream
+  files need. These formats were listed but could not be read.
+
 ## 0.6.1 — 2026-12-16
 
 - **Studio shows a Fourier transform with its spots.** The transform records that its values are on a log scale

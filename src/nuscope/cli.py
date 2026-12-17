@@ -13,6 +13,7 @@
     nuscope crate <out folder> <files...> --title ...  RO-Crate package for a repository deposit
     nuscope formats                                    supported formats
     nuscope studio [folder] [--port 8770] [--open]     browser application
+    nuscope app [folder]                               the same, in its own window
     nuscope globus setup <client-id> | login [collection...] | ls <collection> [path] | get <url> [dest]
                    | transfer <src-url> <dst-url> [--recursive]
 
@@ -101,6 +102,8 @@ def main(argv=None) -> int:
     p.add_argument("--port", type=int, default=8770)
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--open", action="store_true", help="open the browser")
+    p = sub.add_parser("app", help="open NUScope Studio in its own window")
+    p.add_argument("folder", nargs="?")
     g = sub.add_parser("globus", help="Globus: setup, login, list, download, transfer")
     gs = g.add_subparsers(dest="gcmd", required=True)
     x = gs.add_parser("setup", help="store the NUScope Globus client id")
@@ -196,6 +199,9 @@ def _run(a) -> int:
     elif a.cmd == "studio":
         from .studio import serve
         serve(a.folder, host=a.host, port=a.port, open_browser=a.open)
+    elif a.cmd == "app":
+        from .app import main as app_main
+        return app_main([a.folder] if a.folder else [])
     elif a.cmd == "formats":
         print("\n".join(ns.formats()))
     elif a.cmd == "globus":
