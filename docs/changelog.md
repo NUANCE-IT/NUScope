@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0 — 2026-12-17
 
 - **NUScope Studio as a desktop app** for macOS (Apple silicon and Intel) and Windows, with no Python to install.
   `nuscope app` opens the same window from a Python install. See [Desktop app](guide/desktop-app.md).
