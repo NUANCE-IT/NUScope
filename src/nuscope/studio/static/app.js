@@ -183,7 +183,8 @@ async function show(id) {
   stashResults(id);
   S.cur = id; S.frame = 0; S.line = null; S.pick = null; S.overlay = null; S.overlayTid = null;
   S.lo = S.hi = null; S.gamma = 1; $("#gamma").value = 1; $("#gamma-out").textContent = "1.00";
-  S.log = s.signal === "diffraction"; $("#log").checked = S.log;
+  // Diffraction is shown on a log scale, unless the values already are one (a Fourier transform result).
+  S.log = s.signal === "diffraction" && !s.log_scaled; $("#log").checked = S.log;
   $("#welcome").hidden = true; $("#stage").hidden = false;
   for (const b of ["#save-btn", "#export-btn"]) $(b).disabled = false;
   $("#crumb").replaceChildren(s.name, el("small", {}, `${s.shape.join(" × ")} · ${s.dtype}`));

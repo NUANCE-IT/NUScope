@@ -112,6 +112,24 @@ def to_u8(img: np.ndarray, lo: float, hi: float, gamma: float = 1.0, log: bool =
     return (u * 255 + 0.5).astype(np.uint8)
 
 
+def log_scaled(ds: Dataset) -> bool:
+    """True when the values are already on a log scale (the default output of analyze.fft)."""
+    return md.get(ds.metadata, "intensity.scale") == "log1p"
+
+
+def auto_range(ds: Dataset, img: np.ndarray) -> tuple[float, float]:
+    """Default contrast limits. A log-scaled power spectrum is mostly background with a few bright spots, and
+    the spots are what matters: run from the median to the maximum so a percentile cut cannot clip them."""
+    finite = img[np.isfinite(img)]
+    if not finite.size:
+        return 0.0, 1.0
+    if log_scaled(ds):
+        lo, hi = float(np.median(finite)), float(finite.max())
+    else:
+        lo, hi = (float(v) for v in np.percentile(finite, (0.5, 99.5)))
+    return lo, hi
+
+
 def png(a: np.ndarray) -> bytes:
     import imageio.v3 as iio
     return iio.imwrite("<bytes>", a, extension=".png")
@@ -132,6 +150,7 @@ def summary_of(item: Item) -> dict:
     return {
         "id": item.id, "name": ds.name, "parent": item.parent, "op": item.op, "shape": list(ds.shape),
         "dtype": str(ds.dtype), "signal": ds.signal, "view": view_of(ds), "pixel_size_nm": ds.pixel_size_nm,
+        "log_scaled": log_scaled(ds),
         "axes": [vars(a) for a in ds.axes], "metadata": _jsonable(ds.metadata), "summary": md.summary(ds.metadata),
         "sources": [vars(e) for e in prov.sources()],
         "activities": [vars(a) for a in prov.activities], "agents": [vars(a) for a in prov.agents.values()],
@@ -294,19 +313,21 @@ def create_app(root: str | Path = ".") -> FastAPI:
 
     @app.get("/api/ds/{i}/histogram")
     def histogram(i: str, frame: int = 0, bins: int = 256):
-        img = image_of(get(i), frame)
+        it = get(i)
+        img = image_of(it, frame)
         finite = img[np.isfinite(img)]
-        lo, hi = np.percentile(finite, (0.5, 99.5)) if finite.size else (0.0, 1.0)
-        mn, mx = float(finite.min()), float(finite.max())
+        lo, hi = auto_range(it.ds, img)
+        mn, mx = (float(finite.min()), float(finite.max())) if finite.size else (0.0, 1.0)
         h, e = np.histogram(finite, bins=bins, range=(mn, mx if mx > mn else mn + 1))
         return {"counts": h.tolist(), "edges": e.tolist(), "auto": [float(lo), float(hi)], "min": mn, "max": mx}
 
     @app.get("/api/ds/{i}/image")
     def image(i: str, frame: int = 0, lo: Optional[float] = None, hi: Optional[float] = None,
               gamma: float = 1.0, log: bool = False):
-        img = image_of(get(i), frame)
+        it = get(i)
+        img = image_of(it, frame)
         if lo is None or hi is None:
-            lo, hi = np.percentile(img[np.isfinite(img)], (0.5, 99.5))
+            lo, hi = auto_range(it.ds, img)
         return Response(png(to_u8(img, lo, hi, gamma, log)), media_type="image/png",
                         headers={"Cache-Control": "no-store"})
 
@@ -447,7 +468,7 @@ def create_app(root: str | Path = ".") -> FastAPI:
         it = get(i)
         img = image_of(it, frame)
         if lo is None or hi is None:
-            lo, hi = np.percentile(img, (0.5, 99.5))
+            lo, hi = auto_range(it.ds, img)
         u = to_u8(img, lo, hi, gamma, log) / 255.0
         cm = LinearSegmentedColormap.from_list("nu", ["#000000", "#4E2A84", "#B6ACD1", "#FFFFFF"]) if cmap == "purple" else cmap
         h, w = u.shape

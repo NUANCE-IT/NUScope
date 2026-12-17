@@ -346,6 +346,52 @@ def test_hitachi_burned_in_databar_is_removed(tmp_path):
     assert ns.load(p, crop_databar=False).shape == (240, 320)
 
 
+def _lattice(n=256, px=0.02, d=0.235):
+    """A noisy single-crystal lattice image: fringes of period d nm along x."""
+    x = np.arange(n) * px
+    img = np.cos(2 * np.pi * x / d)[None, :] + 0.4 * np.random.default_rng(1).standard_normal((n, n))
+    return ns.Dataset.from_array(img.astype(np.float32), pixel_size_nm=px, name="lattice")
+
+
+def test_radial_profile_finds_the_lattice_on_a_log_spectrum():
+    """The default (log) Fourier transform must give the lattice period, not noise from the corners."""
+    f = an.fft(_lattice())                                    # log=True is the default, and what Studio runs
+    assert f.metadata["intensity"] == {"quantity": "power", "scale": "log1p"}
+    assert an.fft(_lattice(), log=False).metadata["intensity"]["scale"] == "linear"
+    prof = an.radial_profile(f)
+    half_width = 0.5 / 0.02
+    assert prof.q.max() <= half_width                         # stops at the largest circle inside the image
+    best = prof[prof.q > 1].loc[lambda d: d.intensity.idxmax()]
+    assert abs(best.period - 0.235) < 0.01
+    # the scale travels with the file, so a saved and reopened spectrum behaves the same
+    lin = an.radial_profile(an.fft(_lattice(), log=False))
+    assert abs(lin[lin.q > 1].loc[lambda d: d.intensity.idxmax()].period - 0.235) < 0.01
+
+
+def test_studio_shows_a_fourier_transform_with_its_spots(tmp_path):
+    """A log-scaled spectrum is not logged again, and default contrast keeps the lattice spots."""
+    pytest.importorskip("fastapi")
+    from fastapi.testclient import TestClient
+    from nuscope.studio.server import create_app
+
+    ns.save(_lattice(), tmp_path / "data" / "lattice.nxs")
+    c = TestClient(create_app(tmp_path / "data"))
+    src = c.post("/api/open", json={"path": "lattice.nxs"}).json()[0]
+    assert src["log_scaled"] is False
+    f = c.post(f"/api/ds/{src['id']}/run", json={"op": "fft", "params": {}}).json()["dataset"]
+    assert f["signal"] == "diffraction" and f["log_scaled"] is True
+    h = c.get(f"/api/ds/{f['id']}/histogram").json()
+    lo, hi = h["auto"]
+    assert hi == pytest.approx(h["max"]) and lo > h["min"]     # the brightest spots are inside the range
+    import imageio.v3 as iio
+    shown = iio.imread(c.get(f"/api/ds/{f['id']}/image").content)
+    assert (shown == 255).sum() <= 8                           # only the spots are white, not the background
+    assert np.median(shown) < 40
+    prof = c.post(f"/api/ds/{f['id']}/run", json={"op": "radial_profile", "params": {}}).json()
+    q, inten, period = (np.array([r[k] for r in prof["rows"]]) for k in (0, 1, 3))
+    assert abs(period[3:][np.argmax(inten[3:])] - 0.235) < 0.01   # the pick Studio's "Strongest peak" line makes
+
+
 def test_studio_api(tmp_path):
     """Open, view, analyse, save and package through the Studio web API."""
     pytest.importorskip("fastapi")
