@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "nuscope"
-version = "0.6.0"
+version = "0.6.1"
 description = "Read, analyze, save and trace electron-microscopy data at the NUANCE Center, Northwestern University"
 readme = "README.md"
 license = "MIT"

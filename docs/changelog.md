@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.1 — 2026-12-16
 
 - **Studio shows a Fourier transform with its spots.** The transform records that its values are on a log scale
   (`intensity.scale` in the metadata), so Studio no longer takes the log a second time, and the default contrast
