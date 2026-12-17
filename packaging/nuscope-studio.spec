@@ -45,5 +45,5 @@ if sys.platform == "darwin":
     app = BUNDLE(coll, name="NUScope Studio.app", icon=str(icon), bundle_identifier="edu.northwestern.nuance.nuscope-studio",
                  version=__version__,
                  info_plist={"CFBundleShortVersionString": __version__, "CFBundleVersion": __version__,
-                             "NSHighResolutionCapable": True, "LSMinimumSystemVersion": "12.0",
+                             "NSHighResolutionCapable": True, "LSMinimumSystemVersion": "14.0",
                              "NSHumanReadableCopyright": "Roberto dos Reis, NUANCE Center, Northwestern University"})

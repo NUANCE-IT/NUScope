@@ -4,8 +4,8 @@ NUScope Studio also comes as an app you install like any other: no Python, no te
 
 | System | Download | Install |
 |---|---|---|
-| macOS 12+, Apple silicon | `NUScope-Studio-<version>-macos-arm64.dmg` | Open the disk image and drag NUScope Studio to Applications |
-| macOS 12+, Intel | `NUScope-Studio-<version>-macos-x64.dmg` | Same |
+| macOS 14+, Apple silicon | `NUScope-Studio-<version>-macos-arm64.dmg` | Open the disk image and drag NUScope Studio to Applications |
+| macOS 14+, Intel | `NUScope-Studio-<version>-macos-x64.dmg` | Same |
 | Windows 10/11, 64-bit | `NUScope-Studio-<version>-windows-x64-setup.exe` | Run it. It installs for your user only; no administrator rights needed |
 
 Downloads are attached to each [GitHub release](https://github.com/NUANCE-IT/NUScope/releases), with their SHA-256
@@ -31,7 +31,7 @@ The installers are not code-signed yet, so the system warns the first time:
 
 - **macOS 15 and later:** "NUScope Studio Not Opened". Click **Done** (not Move to Trash), open **System Settings ›
   Privacy & Security**, scroll to Security, click **Open Anyway** and confirm with your password. Needed once.
-- **macOS 14 and earlier:** right-click the app, choose **Open**, then **Open** again.
+- **macOS 14:** right-click the app, choose **Open**, then **Open** again.
 - **Windows:** SmartScreen shows "Windows protected your PC". Click **More info**, then **Run anyway**.
 
 Signing removes these warnings. It needs an Apple Developer ID and a Windows code-signing certificate.

@@ -44,7 +44,8 @@ globus = ["globus-sdk>=3.46"]
 datacite = ["nuance-datacite>=0.1.2"]
 studio = ["fastapi>=0.110", "uvicorn>=0.27", "python-multipart>=0.0.9", "matplotlib>=3.7", "imageio>=2.30"]
 # Readers that need a package of their own: Dectris Arina, MRCZ, EDS event streams (Velox), and Numba for speed
-formats = ["rosettasciio[arina,mrcz,eds-stream,speed]>=0.6"]
+formats = ["rosettasciio[arina,mrcz,eds-stream,speed]>=0.6",
+           "numba<0.63; sys_platform == 'darwin' and platform_machine == 'x86_64'"]   # last with Intel Mac builds
 app = ["nuscope[studio,formats]", "pywebview>=5"]   # NUScope Studio in its own window
 plot = ["matplotlib>=3.7"]
 dev = ["nuscope[formats]", "pytest", "httpx", "build", "twine", "nuance-datacite>=0.1.2", "globus-sdk>=3.46", "matplotlib", "mrcfile", "fastapi>=0.110", "uvicorn>=0.27", "python-multipart>=0.0.9", "imageio>=2.30"]

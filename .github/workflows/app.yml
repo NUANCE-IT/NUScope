@@ -39,6 +39,8 @@ jobs:
 
       - name: Install
         shell: bash
+        env:
+          PIP_ONLY_BINARY: numba,llvmlite,cryptography   # never compile these: Intel Macs get the last built version
         run: |
           python -m pip install --upgrade pip
           pip install ".[all,app]" "pyinstaller>=6"
