@@ -16,6 +16,7 @@ A browser application for the whole workflow. It runs on your own computer; noth
 | **Info** | Instrument, beam, optics, acquisition and sample cards, and the full original metadata as a searchable tree. |
 | **Analyze** | Noise and contrast, denoise, background removal, Fourier transform, radial profile, particles (outlines drawn on the image), line profile, pixel-size correction and binning. Results stay with the dataset they came from. |
 | **History** | The seal check (each part and each signature, with whether you trust the key), the provenance timeline, source files with SHA-256, PROV-JSON download. Create your signing identity here. |
+| **Assistant** | Ask in plain language; a model on your computer runs the Studio's tools and reports their numbers. See [Assistant](assistant.md). |
 | **Save and export** | `.h5`, `.nxs`, `.tif` or `.zarr`, sealed and signed; figures as PNG, PDF, TIFF or SVG with scale bar; an RO-Crate zip. Exports go to `nuscope_exports/` in the data folder. |
 
 Light and dark themes follow your system and can be switched in the header. Open datasets survive a page

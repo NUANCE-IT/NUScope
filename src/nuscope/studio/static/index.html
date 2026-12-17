@@ -38,6 +38,7 @@
         <button data-fig="svg"><b>SVG</b><small>for figure editing</small></button>
       </div>
     </div>
+    <button id="chat-btn" class="btn" title="Ask the Assistant" aria-expanded="false" aria-controls="chat"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H11l-4 4v-4H4z"/><path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01"/></svg><span>Assistant</span></button>
     <button id="theme-btn" class="btn icon" title="Light or dark theme" aria-label="Switch theme"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
   </div>
 </header>
@@ -131,6 +132,21 @@
   <section id="ins-history" hidden><div class="empty-note">The history of the open dataset appears here.</div></section>
 </aside>
 
+<aside id="chat" aria-label="Assistant" hidden>
+  <div class="chat-head"><b>Assistant</b>
+    <button id="chat-new" class="btn icon" title="New conversation" aria-label="New conversation"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button id="chat-close" class="btn icon" title="Close" aria-label="Close the Assistant">×</button></div>
+  <div class="chat-model"><select id="chat-model" aria-label="Model"></select>
+    <label class="toggle" id="chat-cloud-row" hidden><input id="chat-cloud" type="checkbox"> Show cloud models</label>
+    <small id="chat-where"></small></div>
+  <div id="chat-log" role="log" aria-live="polite"></div>
+  <form id="chat-form">
+    <textarea id="chat-text" rows="2" maxlength="8000" placeholder="Ask about your data" aria-label="Message"></textarea>
+    <button id="chat-send" class="btn primary" type="submit">Send</button>
+    <button id="chat-stop" class="btn" type="button" hidden>Stop</button>
+  </form>
+</aside>
+
 <footer id="status">
   <span id="st-cursor">Hover over the image to read positions and values</span>
   <span id="st-ds"></span>
@@ -145,5 +161,6 @@
 
 <script src="charts.js"></script>
 <script src="app.js"></script>
+<script src="assistant.js"></script>
 </body>
 </html>

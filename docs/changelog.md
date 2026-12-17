@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Assistant in NUScope Studio.** Ask a question and a local model, served by Ollama, runs the Studio's tools to
+  answer it. It asks before it saves, signs, packages or changes a pixel size. Numbers that match no tool result are
+  marked, and each step it requests is recorded with the model's name in the dataset's history. See
+  [Assistant](guide/assistant.md).
+
 ## 0.7.0 — 2026-12-17
 
 - **NUScope Studio as a desktop app** for macOS (Apple silicon and Intel) and Windows, with no Python to install.
