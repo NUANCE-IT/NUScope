@@ -1,5 +1,7 @@
 # Installation
 
+To use NUScope Studio without Python, install the [desktop app](guide/desktop-app.md) for macOS or Windows.
+
 NUScope needs Python 3.11 or newer (Zarr 3 requires it).
 
 ```bash
@@ -30,9 +32,11 @@ pytest
 | Extra | Adds | For |
 |---|---|---|
 | `studio` | FastAPI, Uvicorn, Matplotlib, imageio | `nuscope studio` |
+| `app` | `studio` and `formats`, plus pywebview | `nuscope app`: Studio in its own window |
+| `formats` | hdf5plugin, mrcz, sparse, Numba | Dectris Arina, MRCZ and EDS event-stream files |
 | `globus` | globus-sdk | `globus://` URLs, `nuscope globus ...` |
 | `plot` | Matplotlib | `Dataset.plot()` |
-| `all` | all of the above, plus `mrcfile` | |
+| `all` | all of the above except `app`, plus `mrcfile` | |
 
 NUScope depends on [EMDataBridge](https://github.com/NUANCE-IT/EMDataBridge) for the researcher identity
 used to sign files. Installing NUScope installs it.

@@ -711,7 +711,8 @@ $$("[data-save]").forEach((b) => b.addEventListener("click", async () => {
     SAVED.set(S.cur, r);
     toast(g.length ? "Saved, sealed and signed" : "Saved and sealed", ` ${r.path}${g.length ? ` · signed by ${g.join(", ")}` : ""}`, "ok");
     renderHistory(await (await api(`/api/ds/${S.cur}`)).json());
-    if (r.download) download(r.download);
+    // The desktop app has already written the file into the data folder; a browser may be on another computer.
+    if (r.download && !window.pywebview) download(r.download);
   } catch (e) { toast("Could not save", ` ${e.message}`, "err"); }
 }));
 $$("[data-fig]").forEach((b) => b.addEventListener("click", () => {
