@@ -268,6 +268,8 @@ def self_test(report_path: Optional[str] = None) -> int:
             return json.loads(urllib.request.urlopen(req, timeout=120).read())
 
         page = get("").decode("utf-8")
+        panel = len(get("assistant.js"))
+        assistant = json.loads(get("api/assistant"))["state"]       # not_running where there is no Ollama
         ds = post("api/open", {"path": "lattice.zarr"})[0]
         fft = post(f"api/ds/{ds['id']}/run", {"op": "fft", "params": {}})["dataset"]
         prof = post(f"api/ds/{fft['id']}/run", {"op": "radial_profile", "params": {}})["rows"]
@@ -282,9 +284,10 @@ def self_test(report_path: Optional[str] = None) -> int:
             except Exception as e:
                 if name not in KNOWN_GAPS:
                     missing[name] = f"{type(e).__name__}: {e}"
-        report.update(page=len(page), period_nm=round(period, 4), pdf_bytes=len(pdf), saved=formats,
-                      readers=len(rsciio.IO_PLUGINS), missing=missing)
-        report["ok"] = ("NUScope" in page and abs(period - 0.2) < 0.02 and pdf[:4] == b"%PDF"
+        report.update(page=len(page), assistant=assistant, period_nm=round(period, 4), pdf_bytes=len(pdf),
+                      saved=formats, readers=len(rsciio.IO_PLUGINS), missing=missing)
+        report["ok"] = ("NUScope" in page and panel and assistant in ("ready", "not_running", "no_model")
+                        and abs(period - 0.2) < 0.02 and pdf[:4] == b"%PDF"
                         and set(formats.values()) == {"signed"} and not missing
                         and len(rsciio.IO_PLUGINS) >= MIN_READERS)
     except Exception as e:
