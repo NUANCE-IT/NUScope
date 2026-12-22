@@ -19,7 +19,7 @@ from typing import Any, Optional
 import numpy as np
 import pandas as pd
 from fastapi import Body, FastAPI, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from .. import __version__, analyze as an, metadata as md
@@ -439,6 +439,9 @@ def create_app(root: str | Path = ".") -> FastAPI:
     def _safe(name: str) -> str:
         return "".join(c if c.isalnum() or c in "-_." else "_" for c in name)[:80] or "dataset"
 
+    def _export_path(ds: Dataset, fmt: str) -> Path:
+        return exports / f"{_safe(ds.name)}.{fmt}"
+
     @app.post("/api/ds/{i}/save")
     def save_ds(i: str, req: dict = Body(...)):
         it = get(i)
@@ -446,7 +449,7 @@ def create_app(root: str | Path = ".") -> FastAPI:
         if fmt not in ("nxs", "h5", "tif", "zarr"):
             raise HTTPException(400, "format is nxs, h5, tif or zarr")
         exports.mkdir(exist_ok=True)
-        p = exports / f"{_safe(it.ds.name)}.{fmt}"
+        p = _export_path(it.ds, fmt)
         if p.is_dir():
             shutil.rmtree(p)
         try:
@@ -539,6 +542,65 @@ def create_app(root: str | Path = ".") -> FastAPI:
                 "entries": [{"name": f.name, "path": f.path, "dir": f.type == "dir", "size": f.size,
                              "mtime": f.last_modified, "ext": Path(f.name).suffix.lower().lstrip(".")} for f in files
                             if f.type == "dir" or Path(f.name).suffix.lower() in DATA_EXT]}
+
+    # ------------------------------------------------------------ assistant
+    from .. import assistant as chat
+    from .assistant_tools import SYSTEM, Studio, studio_state, studio_tools
+    studio = Studio(root=root, items=items, tables=tables, inside=inside, library=library, open=open_, run=run,
+                    save=save_ds, crate=crate, export_path=_export_path)
+    helper = chat.Assistant(studio_tools(studio), SYSTEM)
+    talks: dict[str, chat.Conversation] = {}         # in memory only; a closed Studio forgets them
+
+    def talk(req: dict) -> chat.Conversation:
+        c = talks.get(str(req.get("conversation")))
+        if c is None:
+            raise HTTPException(404, "this conversation has ended; start a new one")
+        return c
+
+    def cloud_allowed(model: Optional[dict], req: dict) -> None:
+        if model and model["cloud"] and req.get("allow_cloud") is not True:
+            raise HTTPException(403, f"{model['name']} sends data off this computer; allow cloud models first")
+
+    def stream(events):
+        return StreamingResponse((json.dumps(chat.plain(e), ensure_ascii=False) + "\n" for e in events),
+                                 media_type="application/x-ndjson", headers={"Cache-Control": "no-store"})
+
+    @app.get("/api/assistant")
+    def assistant_status():
+        return chat.status()
+
+    @app.post("/api/assistant/chat")
+    def assistant_chat(req: dict = Body(...)):
+        text = str(req.get("text") or "").strip()
+        if not text:
+            raise HTTPException(400, "write a message")
+        if len(text) > 8000:
+            raise HTTPException(400, "the message is too long (8,000 characters at most)")
+        try:
+            model = next((m for m in chat.Ollama().models() if m["name"] == req.get("model")), None)
+        except chat.OllamaError as e:
+            raise HTTPException(503, str(e))
+        if model is None:
+            raise HTTPException(400, "choose an installed model that supports tools")
+        cloud_allowed(model, req)
+        if req.get("conversation"):
+            c = talk(req)
+        else:
+            c = chat.Conversation()
+            for old in [k for k, v in talks.items() if not v.lock.locked()][:max(0, len(talks) - 19)]:
+                talks.pop(old, None)
+            talks[c.id] = c
+        return stream(helper.ask(c, text, model, studio_state(studio, req.get("dataset"), req.get("frame"))))
+
+    @app.post("/api/assistant/confirm")
+    def assistant_confirm(req: dict = Body(...)):
+        cloud_allowed(talk(req).model, req)            # the reply goes on with the same model
+        return stream(helper.decide(talk(req), str(req.get("id")), req.get("approve") is True))
+
+    @app.post("/api/assistant/stop")
+    def assistant_stop(req: dict = Body(...)):
+        talk(req).stop.set()
+        return {"stopped": True}
 
     app.mount("/", StaticFiles(directory=STATIC, html=True), name="static")
     return app

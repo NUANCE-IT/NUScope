@@ -114,16 +114,18 @@ $$("#lib-tabs button").forEach((b) => b.addEventListener("click", () => {
 }));
 
 // ------------------------------------------------------------------ opening
+async function showOpened(out) {
+  for (const s of out) S.items.set(s.id, s);
+  renderOpen();
+  await show(out[0].id);
+  if (out.length > 1) toast(`${out.length} datasets in this file`, " All are listed under Open.");
+  const bad = out.find((s) => s.integrity?.status === "tampered");
+  if (bad) toast("This file changed after it was sealed", ` ${bad.integrity.problems.join("; ")}. See History.`, "err");
+}
 async function openPath(path, li) {
   li?.classList.add("busy");
   try {
-    const out = await post("/api/open", { path });
-    for (const s of out) S.items.set(s.id, s);
-    renderOpen();
-    await show(out[0].id);
-    if (out.length > 1) toast(`${out.length} datasets in this file`, " All are listed under Open.");
-    const bad = out.find((s) => s.integrity?.status === "tampered");
-    if (bad) toast("This file changed after it was sealed", ` ${bad.integrity.problems.join("; ")}. See History.`, "err");
+    await showOpened(await post("/api/open", { path }));
   } catch (e) { toast("Could not open the file", ` ${e.message}`, "err"); }
   li?.classList.remove("busy");
 }
@@ -496,6 +498,7 @@ function renderTree(host, obj, q) {
 }
 
 // ================================================================== inspector: analyze
+const OTHER_TITLES = { threshold: "Threshold", crop: "Crop" };   // offered by the Assistant only
 const TOOLS = [
   { op: "stats", title: "Noise and contrast", text: "Intensity range, noise level and signal-to-noise ratio.", form: [] },
   { op: "denoise", title: "Denoise", text: "Creates a cleaner copy; the original is kept.", form: [
@@ -542,9 +545,12 @@ function stashResults(nextId) {
   box.replaceChildren(...(RESULTS.get(nextId) || []));
   if (!box.children.length) box.append(el("div", { class: "empty-note" }, "Results of the tools above appear here."));
 }
-async function runTool(op, params) {
-  const s = S.items.get(S.cur);
-  const card = el("div", { class: "result" }, el("div", { class: "result-head" }, el("b", {}, TOOLS.find((t) => t.op === op)?.title || op), el("span", { class: "spinner" })));
+const runTool = (op, params) => { const id = S.cur; return showRun(op, () => post(`/api/ds/${id}/run`, { op, params, frame: S.frame })); };
+const ASSISTANT = "software:nuscope-assistant:";   // agent id: this prefix, the model, then @digest
+const assistantModel = (agents) => (agents || []).find((a) => a.startsWith(ASSISTANT))?.slice(ASSISTANT.length).split("@")[0];
+/* One result card for the dataset on screen. `request` gives the server's answer: from a click, or from the Assistant. */
+async function showRun(op, request) {
+  const card = el("div", { class: "result" }, el("div", { class: "result-head" }, el("b", {}, TOOLS.find((t) => t.op === op)?.title || OTHER_TITLES[op] || op), el("span", { class: "spinner" })));
   const results = $("#results"); $(".empty-note", results)?.remove(); results.prepend(card);
   $$("#ins-tabs button").find((b) => b.dataset.tab === "analyze").click();
   const reveal = () => { const box = $("#ins-analyze");
@@ -552,13 +558,16 @@ async function runTool(op, params) {
     box.scrollTop = card.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - 8; };
   reveal();
   try {
-    const r = await post(`/api/ds/${s.id}/run`, { op, params, frame: S.frame });
+    const r = await request();
+    if (r.table) card.dataset.table = r.table;
+    const via = assistantModel((r.activity || r.dataset?.activities?.at(-1))?.agents);
+    if (via) card.append(el("small", { class: "via" }, `Requested through the Assistant · ${via}`));
     card.firstChild.lastChild.replaceWith(el("small", {}, `${r.seconds} s`));
     if (r.kind === "dataset") {
       S.items.set(r.dataset.id, r.dataset); renderOpen();
       card.append(el("p", { class: "hint" }, `New dataset: ${r.dataset.name}. It is linked to its source under Open.`),
         el("button", { class: "btn wide", on: () => show(r.dataset.id) }, "Show result"));
-      if (["denoise", "fft", "subtract_background", "bin", "calibrate"].includes(op)) await show(r.dataset.id);
+      if (["denoise", "fft", "subtract_background", "bin", "calibrate", "threshold", "crop"].includes(op)) await show(r.dataset.id);
     } else if (r.kind === "values") {
       const v = r.values, keys = [["mean", "Mean"], ["std", "Std. dev."], ["noise_sigma", "Noise σ"], ["snr", "SNR"], ["min", "Min"], ["max", "Max"]];
       card.append(el("div", { class: "vals" }, ...keys.filter(([k]) => k in v).map(([k, l]) => el("div", {}, el("small", {}, l), el("b", {}, fmtNum(v[k]))))));
@@ -685,7 +694,8 @@ function renderHistory(s) {
     const name = OPNAMES[a.op] || (a.op.startsWith("io.save") ? `Saved as ${a.op.split(".").pop()}` : a.op.startsWith("io.read") ? `Read ${a.op.split(".").pop()} file` : a.op);
     ul.append(el("li", { class: cls }, el("b", {}, name),
       el("small", {}, new Date(a.ended || a.started).toLocaleString(), " · ", a.software?.nuscope ? `NUScope ${a.software.nuscope}` : "", a.host ? ` · ${a.host}` : ""),
-      params ? el("small", {}, el("code", {}, params)) : null));
+      params ? el("small", {}, el("code", {}, params)) : null,
+      assistantModel(a.agents) ? el("small", { class: "via" }, `Requested through the Assistant · ${assistantModel(a.agents)}`) : null));
   }
   box.append(ul);
   if (s.sources.length) {
@@ -704,15 +714,18 @@ function renderHistory(s) {
 function closeMenus() { $$(".menu-list").forEach((m) => (m.hidden = true)); }
 $$(".menu > .btn").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); const l = b.nextElementSibling; const was = l.hidden; closeMenus(); l.hidden = !was; }));
 document.addEventListener("click", closeMenus);
+async function showSaved(id, r) {
+  const g = r.integrity.signatures.filter((x) => x.valid).map((x) => x.name);
+  SAVED.set(id, r);
+  toast(g.length ? "Saved, sealed and signed" : "Saved and sealed", ` ${r.path}${g.length ? ` · signed by ${g.join(", ")}` : ""}`, "ok");
+  if (id === S.cur) renderHistory(await (await api(`/api/ds/${id}`)).json());
+  // The desktop app has already written the file into the data folder; a browser may be on another computer.
+  if (r.download && !window.pywebview) download(r.download);
+}
 $$("[data-save]").forEach((b) => b.addEventListener("click", async () => {
   try {
-    const r = await post(`/api/ds/${S.cur}/save`, { format: b.dataset.save });
-    const g = r.integrity.signatures.filter((x) => x.valid).map((x) => x.name);
-    SAVED.set(S.cur, r);
-    toast(g.length ? "Saved, sealed and signed" : "Saved and sealed", ` ${r.path}${g.length ? ` · signed by ${g.join(", ")}` : ""}`, "ok");
-    renderHistory(await (await api(`/api/ds/${S.cur}`)).json());
-    // The desktop app has already written the file into the data folder; a browser may be on another computer.
-    if (r.download && !window.pywebview) download(r.download);
+    const id = S.cur;
+    await showSaved(id, await post(`/api/ds/${id}/save`, { format: b.dataset.save }));
   } catch (e) { toast("Could not save", ` ${e.message}`, "err"); }
 }));
 $$("[data-fig]").forEach((b) => b.addEventListener("click", () => {

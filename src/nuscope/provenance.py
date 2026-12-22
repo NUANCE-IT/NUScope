@@ -22,6 +22,8 @@ it and seals and signs saved files.
 """
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import copy
 import getpass
 import hashlib
@@ -145,6 +147,19 @@ def _current_person() -> Agent:
                  orcid=os.environ.get("NUSCOPE_ORCID"))
 
 
+_REQUESTED_BY: contextvars.ContextVar[Optional[Agent]] = contextvars.ContextVar("nuscope_requested_by", default=None)
+
+
+@contextlib.contextmanager
+def requested_by(agent: Agent):
+    """Steps recorded inside this block also name ``agent`` (for example the Studio's Assistant and its model)."""
+    token = _REQUESTED_BY.set(agent)
+    try:
+        yield
+    finally:
+        _REQUESTED_BY.reset(token)
+
+
 def _jsonable(v: Any):
     import numpy as np
     if isinstance(v, (str, int, float, bool)) or v is None:
@@ -220,6 +235,9 @@ class Provenance:
                instrument: Optional[str] = None) -> Activity:
         person = self.add_agent(_current_person())
         agents = [person, "org:nuance"] + ([instrument] if instrument else [])
+        via = _REQUESTED_BY.get()
+        if via is not None:
+            agents.append(self.add_agent(via))
         act = Activity(id=f"activity:{uuid.uuid4().hex[:12]}", op=op, started=started or now(), ended=now(),
                        params=_jsonable(params or {}), used=list(used or []), generated=list(generated or []),
                        agents=agents, software=software_versions(), host=socket.gethostname(),
@@ -310,7 +328,10 @@ class Provenance:
                                       **({"prov:location": e.location} if e.location else {})}
         for a in self.agents.values():
             doc["agent"][q(a.id)] = {"prov:label": a.name, "prov:type": a.kind,
-                                     **({"nuscope:orcid": a.orcid} if a.orcid else {})}
+                                     **({"nuscope:orcid": a.orcid} if a.orcid else {}),
+                                     **({"nuscope:model": a.attributes["model"],
+                                         "nuscope:modelDigest": a.attributes.get("model_digest")}
+                                        if a.attributes.get("model") and a.kind == "software" else {})}
         for i, a in enumerate(self.activities):
             doc["activity"][q(a.id)] = {"prov:label": a.op, "prov:startTime": a.started,
                                         "prov:endTime": a.ended, "nuscope:params": a.params}
@@ -324,4 +345,4 @@ class Provenance:
 
 
 __all__ = ["Provenance", "Entity", "Activity", "Agent", "sha256_file", "hash_array", "canonical", "sha256_json",
-           "FACILITY"]
+           "requested_by", "FACILITY"]
